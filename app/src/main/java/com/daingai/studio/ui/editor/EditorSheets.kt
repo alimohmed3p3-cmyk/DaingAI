@@ -215,6 +215,77 @@ fun ExportDialog(onDismiss: () -> Unit, onExport: (ExportFormat, Int, Boolean) -
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ImageToolSheet(
+    element: CanvasElement.ImageElement,
+    onDismiss: () -> Unit,
+    onUpdate: (CanvasElement.ImageElement) -> Unit,
+    onRemoveBackground: () -> Unit,
+    isBusy: Boolean
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Image Options", style = MaterialTheme.typography.titleLarge)
+            Text("Opacity: ${(element.opacity * 100).toInt()}%")
+            Slider(
+                value = element.opacity,
+                onValueChange = { onUpdate(element.copy(opacity = it)) },
+                valueRange = 0f..1f
+            )
+            Text("Corner radius: ${element.cornerRadius.toInt()}")
+            Slider(
+                value = element.cornerRadius,
+                onValueChange = { onUpdate(element.copy(cornerRadius = it)) },
+                valueRange = 0f..200f
+            )
+            Text("Brightness: ${(element.brightness * 100).toInt()}%")
+            Slider(
+                value = element.brightness,
+                onValueChange = { onUpdate(element.copy(brightness = it)) },
+                valueRange = -1f..1f
+            )
+            Text("Contrast: ${(element.contrast * 100).toInt()}%")
+            Slider(
+                value = element.contrast,
+                onValueChange = { onUpdate(element.copy(contrast = it)) },
+                valueRange = 0.2f..2f
+            )
+            Text("Saturation: ${(element.saturation * 100).toInt()}%")
+            Slider(
+                value = element.saturation,
+                onValueChange = { onUpdate(element.copy(saturation = it)) },
+                valueRange = 0f..2f
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Grayscale")
+                Spacer(Modifier.weight(1f))
+                Switch(
+                    checked = element.grayscale,
+                    onCheckedChange = { onUpdate(element.copy(grayscale = it)) }
+                )
+            }
+            Button(
+                onClick = onRemoveBackground,
+                enabled = !isBusy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.AutoFixHigh, null)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("Remove Background (AI)")
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
 @Composable
 fun ColorRow(label: String, value: Long, onPick: (Long) -> Unit) {
     val colors = listOf(0xFFFFFFFF, 0xFF000000, 0xFF7C4DFF, 0xFF22D3EE, 0xFFFF3366, 0xFFFFD166, 0xFF06D6A0, 0xFF1A73E8)

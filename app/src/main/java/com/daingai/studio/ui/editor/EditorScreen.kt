@@ -32,6 +32,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daingai.studio.di.AppContainer
 import com.daingai.studio.domain.model.*
 import com.daingai.studio.ui.home.simpleFactory
+import com.daingai.studio.util.BackgroundRemover
+import com.daingai.studio.util.loadBitmap
+import com.daingai.studio.util.saveBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,6 +99,27 @@ fun EditorScreen(
         vm.clearMessage()
     }
 
+    fun removeBackground(element: CanvasElement.ImageElement) {
+        scope.launch {
+            val bitmap = loadBitmap(ctx, element.src)
+            if (bitmap == null) {
+                snackbar.showSnackbar("Could not load image")
+                return@launch
+            }
+            val cutout = BackgroundRemover.remove(bitmap)
+            if (cutout == null) {
+                snackbar.showSnackbar("No subject detected in this image")
+                return@launch
+            }
+            val path = saveBitmap(ctx, cutout, "cutout")
+            vm.updateElement(element.id, { (it as CanvasElement.ImageElement).copy(src = path) })
+            snackbar.showSnackbar("Background removed")
+            showImageSheet = false
+        }
+    }
+
+    val selectedElement = ui.selectedId?.let { id -> ui.project.elements.firstOrNull { it.id == id } }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -124,8 +148,10 @@ fun EditorScreen(
                 IconButton(onClick = { showBgSheet = true }) { Icon(Icons.Default.FormatColorFill, "Background") }
                 IconButton(onClick = { showAiSheet = true }) { Icon(Icons.Default.AutoAwesome, "AI") }
                 Spacer(Modifier.weight(1f))
-                val sel = ui.selectedId?.let { id -> ui.project.elements.firstOrNull { it.id == id } }
-                if (sel != null) {
+                if (selectedElement is CanvasElement.ImageElement) {
+                    IconButton(onClick = { showImageSheet = true }) { Icon(Icons.Default.Tune, "Image options") }
+                }
+                if (selectedElement != null) {
                     IconButton(onClick = { vm.duplicateSelected() }) { Icon(Icons.Default.ContentCopy, "Duplicate") }
                     IconButton(onClick = { vm.deleteSelected() }) { Icon(Icons.Default.Delete, "Delete") }
                 }
@@ -154,6 +180,13 @@ fun EditorScreen(
     if (showTextSheet) TextToolSheet(ui.project, ui.selectedId, onDismiss = { showTextSheet = false }, onUpdate = { id, t -> vm.updateElement(id, t) }, onAiCopy = { prompt, lang -> vm.magicCopy(prompt, lang) })
     if (showShapeSheet) ShapeToolSheet(onDismiss = { showShapeSheet = false }, onAdd = { vm.addElement(it); showShapeSheet = false })
     if (showBgSheet) BackgroundSheet(ui.project.background, onDismiss = { showBgSheet = false }, onChange = vm::setBackground)
+    if (showImageSheet && selectedElement is CanvasElement.ImageElement) ImageToolSheet(
+        element = selectedElement,
+        onDismiss = { showImageSheet = false },
+        onUpdate = { updated -> vm.updateElement(updated.id, { updated }, record = false) },
+        onRemoveBackground = { removeBackground(selectedElement) },
+        isBusy = ui.isLoading
+    )
     if (showAiSheet) AiSheet(onDismiss = { showAiSheet = false }, onMagicDesign = { vm.generateMagicDesign(it); showAiSheet = false }, onGenerateImage = { p, s -> vm.generateImage(p, s); showAiSheet = false })
     if (ui.showExportDialog) ExportDialog(onDismiss = { vm.showExport(false) }, onExport = { format, quality, share ->
         scope.launch {
